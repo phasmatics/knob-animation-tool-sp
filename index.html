@@ -248,8 +248,12 @@
         <input id="gridSize" class="small" type="number" min="10" step="5" value="20">
       </label>
 
-      <button class="primary" id="exportPngBtn">⬇ 透過PNG書き出し</button>
-      <button id="exportGifBtn">⬇ アニメGIFを書き出し</button>
+      <button class="primary" id="exportPngBtn">⬇ 透過PNG DL</button>
+      <button id="exportGifBtn">⬇ アニメGIF DL</button>
+      <label class="label-inline" title="書き出し解像度を2倍にします（PNG・GIF共通、ファイルサイズが大きくなります）">
+        解像度x2
+        <input id="gifDoubleRes" type="checkbox">
+      </label>
 
       <button id="downloadJsonBtn">設定JSONを保存</button>
       <label>JSONを読み込み
@@ -389,6 +393,7 @@
 
   const exportPngBtn = document.getElementById("exportPngBtn");
   const exportGifBtn = document.getElementById("exportGifBtn");
+  const gifDoubleResCheckbox = document.getElementById("gifDoubleRes");
   const progressBar = document.getElementById("progressBar");
   const progressText = document.getElementById("progressText");
 
@@ -1329,9 +1334,10 @@
   // ---------------------------
   function exportPngSingle(){
     const { w, h } = resizeCanvasToCssPixels();
+    const exportScale = gifDoubleResCheckbox.checked ? 2 : 1;
     const off = document.createElement("canvas");
-    off.width = w;
-    off.height = h;
+    off.width = w * exportScale;
+    off.height = h * exportScale;
     const offCtx = off.getContext("2d", { alpha:true });
 
     const savedShowCC = state.showCC;
@@ -1390,9 +1396,10 @@
     const gifEndDelayMs   = Math.round(clamp(Number(state.gifEndSec   ?? 1), 0, 999) * 1000);
 
     const { w, h } = resizeCanvasToCssPixels();
+    const exportScale = gifDoubleResCheckbox.checked ? 2 : 1;
     const off = document.createElement("canvas");
-    off.width = w;
-    off.height = h;
+    off.width = w * exportScale;
+    off.height = h * exportScale;
     const offCtx = off.getContext("2d", { alpha:true });
 
     const exportSnapshot = {
@@ -1412,8 +1419,8 @@
     const gif = new GIF({
       workers: 2,
       quality: 10,
-      width: w,
-      height: h,
+      width: w * exportScale,
+      height: h * exportScale,
       workerScript: workerScriptUrl,
       background: GIF_CHROMA_KEY
     });
@@ -1477,7 +1484,7 @@
       durationInput,
       addKnobBtn,
       fpsInput, showGridCheckbox, gridSizeInput,
-      exportPngBtn, exportGifBtn, downloadJsonBtn, loadJsonInput
+      exportPngBtn, exportGifBtn, gifDoubleResCheckbox, downloadJsonBtn, loadJsonInput
     ].forEach(el=>el.disabled = disabled);
 
     inlineEditor.style.pointerEvents = disabled ? "none" : "auto";
