@@ -227,10 +227,10 @@
         <input id="durationSec" class="small" type="number" min="0.1" step="0.1" value="3.0">
       </label>
       <label title="アニメGIF書き出し時、1フレーム目を静止させる秒数">スタートフレーム秒数
-        <input id="gifStartSec" class="small" type="number" min="0" step="0.1" value="2.0">
+        <input id="gifStartSec" class="small" type="number" min="0" step="0.1" value="1.0">
       </label>
       <label title="アニメGIF書き出し時、最終フレームを静止させる秒数">エンドフレーム秒数
-        <input id="gifEndSec" class="small" type="number" min="0" step="0.1" value="2.0">
+        <input id="gifEndSec" class="small" type="number" min="0" step="0.1" value="1.0">
       </label>
     </div>
 
@@ -245,7 +245,7 @@
       </label>
 
       <label title="グリッド間隔（px）。交点にスナップします。">グリッド(px)
-        <input id="gridSize" class="small" type="number" min="10" step="5" value="40">
+        <input id="gridSize" class="small" type="number" min="10" step="5" value="20">
       </label>
 
       <button class="primary" id="exportPngBtn">⬇ 透過PNG書き出し</button>
@@ -285,11 +285,11 @@
     previewProgress: 0,
     durationSec: 3.0,
     fps: 24,
-    gifStartSec: 2.0,
-    gifEndSec: 2.0,
+    gifStartSec: 1.0,
+    gifEndSec: 1.0,
     showCC: false,
     showGrid: false,
-    gridSize: 40,
+    gridSize: 20,
     selectedId: null,
     knobs: [
       { id: uid(), label:"TONE", labelColor:"#ffffff", labelBold:false, labelSize:"L", start:0, end:127, size:"L", nx:0.33, ny:0.40, centerDetent:false },
@@ -454,7 +454,7 @@
     sizeLabelEl.textContent = "ノブサイズ";
 
     ui.sizeSelect = document.createElement("select");
-    [["L","大 (L)"],["M","中 (M)"],["S","小 (S)"]].forEach(([v,t])=>{
+    [["XL","特大 (XL)"],["L","大 (L)"],["M","中 (M)"],["S","小 (S)"]].forEach(([v,t])=>{
       const opt = document.createElement("option");
       opt.value = v; opt.textContent = t;
       ui.sizeSelect.appendChild(opt);
@@ -618,9 +618,10 @@
     return clamp(Math.floor(Math.min(w,h)/10), 34, 64);
   }
   function sizeFactor(size){
-    if(size === "S") return 0.68;
-    if(size === "M") return 0.82;
-    return 1.0;
+    if(size === "S")  return 0.82;
+    if(size === "M")  return 1.0;
+    if(size === "XL") return 1.5;
+    return 1.2; // L
   }
   function knobRadiusPx(knob, w, h){
     return baseRadius(w,h) * sizeFactor(knob.size || "L");
@@ -1387,8 +1388,8 @@
     const fps = clamp(Number(state.fps)||30, 1, 240);
     const frames = Math.max(2, Math.round(durationSec * fps) + 1);
     const frameDelayMs = Math.round(1000 / fps);
-    const gifStartDelayMs = Math.round(clamp(Number(state.gifStartSec ?? 2), 0, 999) * 1000);
-    const gifEndDelayMs   = Math.round(clamp(Number(state.gifEndSec   ?? 2), 0, 999) * 1000);
+    const gifStartDelayMs = Math.round(clamp(Number(state.gifStartSec ?? 1), 0, 999) * 1000);
+    const gifEndDelayMs   = Math.round(clamp(Number(state.gifEndSec   ?? 1), 0, 999) * 1000);
 
     const { w, h } = resizeCanvasToCssPixels();
     const off = document.createElement("canvas");
@@ -1515,8 +1516,8 @@
     saveUndo();
     state.durationSec = Number(data.durationSec ?? 3);
     state.fps = Number(data.fps ?? 30);
-    state.gifStartSec = clamp(Number(data.gifStartSec ?? 2), 0, 999);
-    state.gifEndSec = clamp(Number(data.gifEndSec ?? 2), 0, 999);
+    state.gifStartSec = clamp(Number(data.gifStartSec ?? 1), 0, 999);
+    state.gifEndSec = clamp(Number(data.gifEndSec ?? 1), 0, 999);
     state.showCC = !!data.showCC;
     state.showGrid = !!data.showGrid;
     state.gridSize = Number(data.gridSize ?? 40);
@@ -1531,7 +1532,7 @@
       labelSize: (k.labelSize==="S"||k.labelSize==="M"||k.labelSize==="L") ? k.labelSize : "L",
       start: clamp(Number(k.start ?? 0), 0, 127),
       end: clamp(Number(k.end ?? 127), 0, 127),
-      size: (k.size==="S"||k.size==="M"||k.size==="L") ? k.size : "L",
+      size: (k.size==="S"||k.size==="M"||k.size==="L"||k.size==="XL") ? k.size : "L",
       nx: clamp(Number(k.nx ?? 0.5), 0.02, 0.98),
       ny: clamp(Number(k.ny ?? 0.5), 0.02, 0.98),
       centerDetent: !!k.centerDetent
