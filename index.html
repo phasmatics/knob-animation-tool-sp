@@ -1,0 +1,1641 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Knob Animation Tool (SP)</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;
+      --panel:#111;
+      --panel2:rgba(0,0,0,.55);
+      --fg:#eee;
+      --muted:#ffffff;
+      --accent:#7bd;
+      --danger:#ff7a7a;
+    }
+    *{ box-sizing:border-box; }
+    html, body{
+      margin:0;
+      padding:0;
+      overflow-x:hidden;
+      overscroll-behavior:none;
+      -webkit-overflow-scrolling:touch;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans JP",sans-serif;
+      background:var(--bg);
+      color:var(--fg);
+      user-select:none;
+      touch-action:manipulation;
+    }
+    .wrap{ display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; }
+    .top{
+      flex:1 1 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:max(8px, env(safe-area-inset-top)) 8px 8px;
+      min-height:0;
+    }
+
+    .stage{
+      position:relative;
+      width:min(92vw, 50vh, 400px);
+      height:min(92vw, 50vh, 400px);
+      touch-action:none;
+    }
+    canvas{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      background:transparent;
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:4px;
+      touch-action:none;
+    }
+    .overlay{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+    }
+
+    .bottom{
+      flex:0 0 auto;
+      background:var(--panel);
+      border-top:1px solid rgba(255,255,255,.08);
+      padding:10px 8px calc(12px + env(safe-area-inset-bottom));
+      overflow-y:auto;
+      -webkit-overflow-scrolling:touch;
+    }
+    .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .row + .row{ margin-top:8px; }
+
+    button{
+      background:#1b1b1b;
+      color:var(--fg);
+      border:1px solid rgba(255,255,255,.14);
+      padding:4px 8px;
+      border-radius:4px;
+      cursor:pointer;
+    }
+    button:hover{ border-color:rgba(255,255,255,.28); }
+    button.primary{ background:#15222a; border-color:rgba(123,221,255,.35); }
+    button.danger{ background:#2a1515; border-color:rgba(255,120,120,.35); }
+    button.active{
+      border-color:rgba(123,221,255,.7);
+      box-shadow:0 0 0 2px rgba(123,221,255,.18) inset;
+    }
+    button:disabled{ opacity:.45; cursor:not-allowed; }
+
+    input, select{
+      background:#141414;
+      color:var(--fg);
+      border:1px solid rgba(255,255,255,.14);
+      border-radius:4px;
+      padding:4px 8px;
+      outline:none;
+    }
+    input[type="number"]{ width:50px; }
+    input[type="text"]{ width:220px; }
+    .small{ width:96px; }
+    label{
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .label-inline{ flex-direction:row; align-items:center; gap:8px; }
+
+    .hint{
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.5;
+      user-select:text;
+    }
+
+    .progress{
+      height:10px;
+      background:rgba(255,255,255,.08);
+      border-radius:999px;
+      overflow:hidden;
+      width:260px;
+      border:1px solid rgba(255,255,255,.10);
+    }
+    .progress>div{
+      height:100%;
+      width:0%;
+      background:rgba(123,221,255,.65);
+      transition:width .08s linear;
+    }
+
+    /* Inline editor - bottom sheet */
+    .inline-editor{
+      position:fixed;
+      bottom:0;
+      left:0;
+      right:0;
+      z-index:200;
+      padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+      border-radius:8px;
+      background:rgba(61, 96, 129, 0.8);
+      border:1px solid rgba(255,255,255,.14);
+      border-bottom:none;
+      backdrop-filter: blur(16px);
+      pointer-events:auto;
+      max-height:60vh;
+      overflow-y:auto;
+      -webkit-overflow-scrolling:touch;
+      margin: 8px;
+    }
+    .inline-editor .head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:12px;
+    }
+    .inline-editor .mini-row{
+      margin-top:10px;
+    }
+    .inline-editor .mini-row:first-of-type{ margin-top:0; }
+    .inline-editor .grid1,
+    .inline-editor .color-row{
+      margin-top:12px;
+    }
+    .inline-editor .title{
+      font-weight:700;
+      font-size:14px;
+      color:rgba(255,255,255,.92);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      max-width:220px;
+    }
+    .mini-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .badge{
+      font-size:11px;
+      color:rgba(255,255,255,.75);
+      background:rgba(255,255,255,0);
+      padding:4px 4px;
+      border-radius:2px;
+    }
+    .grid2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:8px;
+    }
+    .grid1{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:8px;
+    }
+    .inline-editor input[type="text"]{ width:100%; }
+    .color-swatch{
+      width:28px;
+      height:28px;
+      border-radius:4px;
+      border:2px solid rgba(255,255,255,.3);
+      cursor:pointer;
+      flex-shrink:0;
+    }
+    .color-swatch:hover{ border-color:rgba(255,255,255,.5); }
+    .color-swatch.active{ border-color:rgba(123,221,255,.7); box-shadow:0 0 0 2px rgba(123,221,255,.18) inset; }
+    .color-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .color-row input[type="text"]{ width:88px; font-family:monospace; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="stage" id="stage">
+      <canvas id="c"></canvas>
+      <div class="overlay" id="overlay"></div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="row">
+      <button class="primary" id="playBtn">▶ 再生</button>
+      <button id="stopBtn">■ 停止</button>
+      <button id="resetBtn">↺ リセット</button>
+      <button id="addKnobBtn">＋ ノブ追加</button>
+    </div>
+
+    <div class="row">
+      <label>アニメ秒数
+        <input id="durationSec" class="small" type="number" min="0.1" step="0.1" value="3.0">
+      </label>
+      <label title="アニメGIF書き出し時、1フレーム目を静止させる秒数">スタートフレーム秒数
+        <input id="gifStartSec" class="small" type="number" min="0" step="0.1" value="2.0">
+      </label>
+      <label title="アニメGIF書き出し時、最終フレームを静止させる秒数">エンドフレーム秒数
+        <input id="gifEndSec" class="small" type="number" min="0" step="0.1" value="2.0">
+      </label>
+    </div>
+
+    <div class="row">
+      <label>書き出しFPS
+        <input id="fps" class="small" type="number" min="1" step="1" value="24">
+      </label>
+
+      <label class="label-inline" title="グリッド線を表示します（スナップは常に有効）">
+        グリッド表示
+        <input id="showGrid" type="checkbox">
+      </label>
+
+      <label title="グリッド間隔（px）。交点にスナップします。">グリッド(px)
+        <input id="gridSize" class="small" type="number" min="10" step="5" value="40">
+      </label>
+
+      <button class="primary" id="exportPngBtn">⬇ 透過PNG書き出し</button>
+      <button id="exportGifBtn">⬇ アニメGIFを書き出し</button>
+
+      <button id="downloadJsonBtn">設定JSONを保存</button>
+      <label>JSONを読み込み
+        <input id="loadJsonInput" type="file" accept="application/json">
+      </label>
+
+      <div class="progress" title="書き出し進捗">
+        <div id="progressBar"></div>
+      </div>
+      <div id="progressText" class="hint" style="min-width:170px; text-align:right;"></div>
+    </div>
+
+    <div class="hint" style="margin-top:8px;">
+      <b>操作</b>：タップで選択。ドラッグで移動/Start/End変更。長押しで複製（要Alt）<br>
+      <b>重要</b>：クリックは「選択のみ」。値/位置はドラッグ開始（少し動かした後）で変わります。<br>
+      インラインUIのツール（移動/Start/End）で「ドラッグの意味」を切り替えます。
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js"></script>
+
+<script>
+(() => {
+  // ---------------------------
+  // State
+  // ---------------------------
+  const TOOL = { MOVE:"move", START:"start", END:"end" };
+  const uid = () => (crypto?.randomUUID?.() ?? ("id_" + Math.random().toString(16).slice(2)));
+
+  let state = {
+    tool: TOOL.MOVE,
+    previewProgress: 0,
+    durationSec: 3.0,
+    fps: 24,
+    gifStartSec: 2.0,
+    gifEndSec: 2.0,
+    showCC: false,
+    showGrid: false,
+    gridSize: 40,
+    selectedId: null,
+    knobs: [
+      { id: uid(), label:"TONE", labelColor:"#ffffff", labelBold:false, labelSize:"L", start:0, end:127, size:"L", nx:0.33, ny:0.40, centerDetent:false },
+      { id: uid(), label:"DIST", labelColor:"#ffffff", labelBold:false, labelSize:"L", start:0, end:70,  size:"L", nx:0.66, ny:0.40, centerDetent:false },
+    ],
+  };
+
+  // Animation
+  let playing = false;
+  let startTime = 0;
+  let snapshot = null;
+  let currentPlayProgress = 0;
+
+  // Pointer interaction
+  let pointer = {
+    active:false,
+    pointerId:null,
+    phase:null,          // "pending" | "dragging"
+    knobId:null,
+    downX:0, downY:0,
+    dragOffsetX:0, dragOffsetY:0,
+    toolAtDown: TOOL.MOVE,
+    thresholdPx: 0,
+    altAtDown: false,    // Alt/Option + ドラッグで複製
+  };
+
+  // export中などの操作ロック
+  let uiLocked = false;
+
+  // Undo/Redo
+  const MAX_UNDO = 50;
+  let undoStack = [];
+  let redoStack = [];
+
+  function captureState(){
+    return {
+      knobs: state.knobs.map(k=>({ ...k })),
+      selectedId: state.selectedId,
+      tool: state.tool,
+      previewProgress: state.previewProgress
+    };
+  }
+  function restoreState(s){
+    state.knobs = s.knobs.map(k=>({ ...k }));
+    state.selectedId = s.selectedId;
+    state.tool = s.tool;
+    state.previewProgress = s.previewProgress;
+  }
+  function saveUndo(){
+    if(uiLocked) return;
+    redoStack = [];
+    const snap = captureState();
+    undoStack.push(snap);
+    if(undoStack.length > MAX_UNDO) undoStack.shift();
+  }
+  function undo(){
+    if(uiLocked || undoStack.length === 0) return;
+    redoStack.push(captureState());
+    restoreState(undoStack.pop());
+    syncInputsFromState();
+    requestDraw();
+  }
+  function redo(){
+    if(uiLocked || redoStack.length === 0) return;
+    undoStack.push(captureState());
+    restoreState(redoStack.pop());
+    syncInputsFromState();
+    requestDraw();
+  }
+  function syncInputsFromState(){
+    durationInput.value = state.durationSec;
+    gifStartSecInput.value = state.gifStartSec;
+    gifEndSecInput.value = state.gifEndSec;
+    fpsInput.value = state.fps;
+    showGridCheckbox.checked = state.showGrid;
+    gridSizeInput.value = state.gridSize;
+  }
+
+  // ---------------------------
+  // DOM
+  // ---------------------------
+  const stage = document.getElementById("stage");
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d", { alpha:true });
+  const overlay = document.getElementById("overlay");
+
+  const playBtn = document.getElementById("playBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const durationInput = document.getElementById("durationSec");
+  const gifStartSecInput = document.getElementById("gifStartSec");
+  const gifEndSecInput = document.getElementById("gifEndSec");
+
+  const addKnobBtn = document.getElementById("addKnobBtn");
+
+  const fpsInput = document.getElementById("fps");
+  const showGridCheckbox = document.getElementById("showGrid");
+  const gridSizeInput = document.getElementById("gridSize");
+
+  const exportPngBtn = document.getElementById("exportPngBtn");
+  const exportGifBtn = document.getElementById("exportGifBtn");
+  const progressBar = document.getElementById("progressBar");
+  const progressText = document.getElementById("progressText");
+
+  const downloadJsonBtn = document.getElementById("downloadJsonBtn");
+  const loadJsonInput = document.getElementById("loadJsonInput");
+
+  // ---------------------------
+  // Inline editor (build once, reuse)
+  // ---------------------------
+  const inlineEditor = document.createElement("div");
+  inlineEditor.className = "inline-editor";
+  inlineEditor.style.display = "none";
+  document.body.appendChild(inlineEditor);
+
+  // stop shortcuts when typing inside editor
+  inlineEditor.addEventListener("keydown", (e) => e.stopPropagation(), true);
+
+  const ui = {};
+  (function buildInlineEditor(){
+    inlineEditor.innerHTML = "";
+
+    const head = document.createElement("div");
+    head.className = "head";
+
+    ui.title = document.createElement("div");
+    ui.title.className = "title";
+    ui.title.textContent = "選択ノブ";
+
+    ui.closeBtn = document.createElement("button");
+    ui.closeBtn.textContent = "✕ 閉じる";
+    ui.closeBtn.style.fontSize = "12px";
+    ui.closeBtn.style.padding = "4px 10px";
+
+    head.appendChild(ui.title);
+    head.appendChild(ui.closeBtn);
+    inlineEditor.appendChild(head);
+
+    const toolRow = document.createElement("div");
+    toolRow.className = "mini-row";
+
+    ui.moveBtn = document.createElement("button"); ui.moveBtn.textContent = "移動";
+    ui.startBtn = document.createElement("button"); ui.startBtn.textContent = "Start編集";
+    ui.endBtn  = document.createElement("button"); ui.endBtn.textContent  = "End編集";
+
+    ui.toolBadge = document.createElement("span");
+    ui.toolBadge.className = "badge";
+
+    toolRow.appendChild(ui.moveBtn);
+    toolRow.appendChild(ui.startBtn);
+    toolRow.appendChild(ui.endBtn);
+    toolRow.appendChild(ui.toolBadge);
+    inlineEditor.appendChild(toolRow);
+
+    const sizeRow = document.createElement("div");
+    sizeRow.className = "mini-row";
+
+    const sizeLabelEl = document.createElement("label");
+    sizeLabelEl.className = "label-inline";
+    sizeLabelEl.style.color = "var(--muted)";
+    sizeLabelEl.style.fontSize = "12px";
+    sizeLabelEl.textContent = "ノブサイズ";
+
+    ui.sizeSelect = document.createElement("select");
+    [["L","大 (L)"],["M","中 (M)"],["S","小 (S)"]].forEach(([v,t])=>{
+      const opt = document.createElement("option");
+      opt.value = v; opt.textContent = t;
+      ui.sizeSelect.appendChild(opt);
+    });
+
+    sizeLabelEl.appendChild(ui.sizeSelect);
+    sizeRow.appendChild(sizeLabelEl);
+
+    const labelSizeLabelEl = document.createElement("label");
+    labelSizeLabelEl.className = "label-inline";
+    labelSizeLabelEl.style.color = "var(--muted)";
+    labelSizeLabelEl.style.fontSize = "12px";
+    labelSizeLabelEl.textContent = "ラベルサイズ";
+
+    ui.labelSizeSelect = document.createElement("select");
+    [["L","大 (L)"],["M","中 (M)"],["S","小 (S)"]].forEach(([v,t])=>{
+      const opt = document.createElement("option");
+      opt.value = v; opt.textContent = t;
+      ui.labelSizeSelect.appendChild(opt);
+    });
+
+    labelSizeLabelEl.appendChild(ui.labelSizeSelect);
+    sizeRow.appendChild(labelSizeLabelEl);
+    inlineEditor.appendChild(sizeRow);
+
+    const grid1 = document.createElement("div");
+    grid1.className = "grid1";
+
+    ui.labelInput = document.createElement("input");
+    ui.labelInput.type = "text";
+    ui.labelInput.placeholder = "ラベル（例：TONE）";
+
+    grid1.appendChild(ui.labelInput);
+    inlineEditor.appendChild(grid1);
+
+    const colorRow = document.createElement("div");
+    colorRow.className = "color-row";
+
+    const colorLabel = document.createElement("span");
+    colorLabel.className = "badge";
+    colorLabel.textContent = "ラベル色";
+
+    ui.swatchWhite = document.createElement("button");
+    ui.swatchWhite.type = "button";
+    ui.swatchWhite.className = "color-swatch";
+    ui.swatchWhite.style.background = "#ffffff";
+    ui.swatchWhite.title = "白";
+
+    ui.swatchBlack = document.createElement("button");
+    ui.swatchBlack.type = "button";
+    ui.swatchBlack.className = "color-swatch";
+    ui.swatchBlack.style.background = "#000000";
+    ui.swatchBlack.title = "黒";
+
+    ui.labelColorInput = document.createElement("input");
+    ui.labelColorInput.type = "text";
+    ui.labelColorInput.placeholder = "#ffffff";
+    ui.labelColorInput.maxLength = 7;
+
+    colorRow.appendChild(colorLabel);
+    colorRow.appendChild(ui.swatchWhite);
+    colorRow.appendChild(ui.swatchBlack);
+    colorRow.appendChild(ui.labelColorInput);
+    inlineEditor.appendChild(colorRow);
+
+    const centerRow = document.createElement("div");
+    centerRow.className = "mini-row";
+
+    const cBadge = document.createElement("span");
+    cBadge.className = "badge";
+    cBadge.textContent = "Pan/EQ向け";
+
+    ui.centerBtn = document.createElement("button");
+    ui.centerBtn.textContent = "センター";
+
+    centerRow.appendChild(cBadge);
+    centerRow.appendChild(ui.centerBtn);
+    inlineEditor.appendChild(centerRow);
+
+    const actionRow = document.createElement("div");
+    actionRow.className = "mini-row";
+    actionRow.style.display = "flex";
+    actionRow.style.justifyContent = "flex-end";
+    actionRow.style.gap = "8px";
+    actionRow.style.marginTop = "16px";
+
+    ui.dupBtn = document.createElement("button");
+    ui.dupBtn.textContent = "複製";
+    ui.dupBtn.title = "Alt+ドラッグでも複製可能";
+
+    ui.delBtn = document.createElement("button");
+    ui.delBtn.className = "danger";
+    ui.delBtn.textContent = "削除";
+
+    actionRow.appendChild(ui.dupBtn);
+    actionRow.appendChild(ui.delBtn);
+    inlineEditor.appendChild(actionRow);
+  })();
+
+  // ---------------------------
+  // Helpers
+  // ---------------------------
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const lerp = (a,b,t)=>a+(b-a)*t;
+
+  function parseHexColor(s){
+    if(!s || typeof s !== "string") return null;
+    const m = s.trim().match(/^#([0-9a-fA-F]{6})$/);
+    if(!m) return null;
+    return "#" + m[1].toLowerCase();
+  }
+
+  function easeInOutCubic(t){
+    t = clamp(t,0,1);
+    return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
+  }
+
+  function setProgress(p, text=""){
+    const pct = clamp(p,0,1)*100;
+    progressBar.style.width = pct.toFixed(1)+"%";
+    progressText.textContent = text;
+  }
+
+  function resizeCanvasToCssPixels(){
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width * dpr));
+    const h = Math.max(1, Math.floor(rect.height * dpr));
+    if(canvas.width !== w || canvas.height !== h){
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return { w, h, dpr, rect };
+  }
+
+  function clientToCanvasPx(clientX, clientY){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = canvas.width / rect.width;
+    return {
+      x: (clientX - rect.left) * dpr,
+      y: (clientY - rect.top) * dpr,
+      dpr
+    };
+  }
+
+  function canvasPxToClient(pxX, pxY){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = canvas.width / rect.width;
+    return {
+      x: rect.left + pxX / dpr,
+      y: rect.top  + pxY / dpr,
+      dpr
+    };
+  }
+
+  function getSelectedKnob(){
+    return state.knobs.find(k => k.id === state.selectedId) || null;
+  }
+
+  function baseRadius(w,h){
+    return clamp(Math.floor(Math.min(w,h)/10), 34, 64);
+  }
+  function sizeFactor(size){
+    if(size === "S") return 0.68;
+    if(size === "M") return 0.82;
+    return 1.0;
+  }
+  function knobRadiusPx(knob, w, h){
+    return baseRadius(w,h) * sizeFactor(knob.size || "L");
+  }
+
+  // Value -> Angle (280°). If centerDetent: CC=64 exactly 0° (12 o'clock).
+  function valueToAngleDeg(knob, cc){
+    cc = clamp(cc, 0, 127);
+    if(knob.centerDetent){
+      if(cc <= 64){
+        const t = cc / 64;
+        return -140 + t * 140;
+      } else {
+        const t = (cc - 64) / 63;
+        return t * 140;
+      }
+    }
+    const t = cc / 127;
+    return -140 + t * 280;
+  }
+
+  function angleDegToRadForCanvas(degFromUp){
+    const degFromX = degFromUp - 90;
+    return degFromX * Math.PI / 180;
+  }
+
+  // angle (degFromUp) helper
+  function pointerAngleDegFromUpClamped(cx, cy, px, py){
+    const dx = px - cx;
+    const dy = py - cy;
+    let degFromX = Math.atan2(dy, dx) * 180 / Math.PI;
+    let degFromUp = degFromX + 90;
+    while(degFromUp > 180) degFromUp -= 360;
+    while(degFromUp < -180) degFromUp += 360;
+    return clamp(degFromUp, -140, 140);
+  }
+  function degFromUpToCC(degFromUp){
+    const t = (degFromUp + 140) / 280;
+    return Math.round(t * 127);
+  }
+
+  function downloadBlob(blob, filename){
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 1000);
+  }
+
+  // ---------------------------
+  // Knob management
+  // ---------------------------
+  function autoPlaceKnob(index, total){
+    const cols = Math.max(1, Math.ceil(Math.sqrt(total)));
+    const rows = Math.max(1, Math.ceil(total / cols));
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const mx = 0.12, my = 0.14;
+    const nx = mx + (1 - mx*2) * ((col + 0.5) / cols);
+    const ny = my + (1 - my*2) * ((row + 0.5) / rows);
+    return { nx, ny };
+  }
+
+  function addKnob(){
+    saveUndo();
+    const n = state.knobs.length + 1;
+    const pos = autoPlaceKnob(n-1, n);
+    const newKnob = {
+      id: uid(),
+      label: "NEW",
+      labelColor: "#ffffff",
+      labelBold: false,
+      labelSize: "L",
+      start: 0,
+      end: 127,
+      size: "L",
+      nx: pos.nx,
+      ny: pos.ny,
+      centerDetent: false
+    };
+    state.knobs.push(newKnob);
+    state.selectedId = newKnob.id;
+    requestDraw();
+  }
+
+  function deleteSelectedKnob(){
+    if(!state.selectedId) return;
+    saveUndo();
+    const idx = state.knobs.findIndex(k=>k.id===state.selectedId);
+    if(idx < 0) return;
+    state.knobs.splice(idx, 1);
+    state.selectedId = state.knobs[idx]?.id ?? state.knobs[idx-1]?.id ?? (state.knobs[0]?.id ?? null);
+    requestDraw();
+  }
+
+  function duplicateSelectedKnob(offsetNx = 0.06, offsetNy = 0.06){
+    const sel = getSelectedKnob();
+    if(!sel) return;
+    saveUndo();
+    const copy = {
+      id: uid(),
+      label: sel.label || "",
+      labelColor: sel.labelColor || "#ffffff",
+      labelBold: !!sel.labelBold,
+      labelSize: sel.labelSize || "L",
+      start: clamp(Number(sel.start)||0, 0, 127),
+      end: clamp(Number(sel.end)||0, 0, 127),
+      size: sel.size || "L",
+      nx: clamp(sel.nx + offsetNx, 0.02, 0.98),
+      ny: clamp(sel.ny + offsetNy, 0.02, 0.98),
+      centerDetent: !!sel.centerDetent
+    };
+    const idx = state.knobs.findIndex(k=>k.id===state.selectedId);
+    state.knobs.splice(idx + 1, 0, copy);
+    state.selectedId = copy.id;
+    requestDraw();
+  }
+
+  // ---------------------------
+  // Grid snapping (always enabled for move)
+  // ---------------------------
+  function snapToGrid(px, dpr){
+    const gs = clamp(Number(state.gridSize)||40, 10, 200) * dpr;
+    return Math.round(px / gs) * gs;
+  }
+
+  function clampKnobCenter(pxX, pxY, r, w, h, dpr){
+    const pad = 18 * dpr;
+    const minX = pad + r;
+    const maxX = w - pad - r;
+    const minY = pad + r;
+    const maxY = h - pad - r;
+    return { x: clamp(pxX, minX, maxX), y: clamp(pxY, minY, maxY) };
+  }
+
+  // ---------------------------
+  // Drawing helpers
+  // ---------------------------
+  function drawGrid(targetCtx, w, h, dpr){
+    const gs = clamp(Number(state.gridSize)||40, 10, 200) * dpr;
+    targetCtx.save();
+    targetCtx.strokeStyle = "rgba(255,255,255,0.06)";
+    targetCtx.lineWidth = 1 * dpr;
+    targetCtx.beginPath();
+    for(let x=0; x<=w; x+=gs){ targetCtx.moveTo(x,0); targetCtx.lineTo(x,h); }
+    for(let y=0; y<=h; y+=gs){ targetCtx.moveTo(0,y); targetCtx.lineTo(w,y); }
+    targetCtx.stroke();
+    targetCtx.restore();
+  }
+
+  function roundRectPath(c, x, y, w, h, r){
+    r = Math.max(0, Math.min(r, Math.min(w,h)/2));
+    c.beginPath();
+    c.moveTo(x+r, y);
+    c.arcTo(x+w, y,   x+w, y+h, r);
+    c.arcTo(x+w, y+h, x,   y+h, r);
+    c.arcTo(x,   y+h, x,   y,   r);
+    c.arcTo(x,   y,   x+w, y,   r);
+    c.closePath();
+  }
+
+  // ★ Start/End編集中だけ出すHUD
+  function drawValueHud(targetCtx, text, cx, cy, r, w, h, dpr){
+    targetCtx.save();
+
+    const padX = 10 * dpr;
+    const padY = 6 * dpr;
+    const fontPx = Math.round(13 * dpr);
+    targetCtx.font = `${fontPx}px system-ui, -apple-system, Segoe UI, Roboto, 'Noto Sans JP', sans-serif`;
+    targetCtx.textBaseline = "middle";
+    targetCtx.textAlign = "center";
+
+    const metrics = targetCtx.measureText(text);
+    const boxW = metrics.width + padX * 2;
+    const boxH = (fontPx + padY * 2);
+
+    // まず上、はみ出すなら下
+    let x = cx - boxW/2;
+    let y = cy - r - (18*dpr) - boxH;
+
+    if(y < 8*dpr) y = cy + r + (18*dpr);
+
+    // clamp
+    x = clamp(x, 8*dpr, w - 8*dpr - boxW);
+    y = clamp(y, 8*dpr, h - 8*dpr - boxH);
+
+    roundRectPath(targetCtx, x, y, boxW, boxH, 10*dpr);
+    targetCtx.fillStyle = "rgba(0,0,0,0.65)";
+    targetCtx.fill();
+    targetCtx.strokeStyle = "rgba(255,255,255,0.18)";
+    targetCtx.lineWidth = 1 * dpr;
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = "rgba(255,255,255,0.92)";
+    targetCtx.fillText(text, x + boxW/2, y + boxH/2);
+
+    targetCtx.restore();
+  }
+
+  function drawKnob(targetCtx, knob, w, h, opts){
+    const { dpr } = opts;
+    const cx = knob.nx * w;
+    const cy = knob.ny * h;
+    const r  = knobRadiusPx(knob, w, h);
+
+    const v = opts.valueForKnob(knob);
+    const ang = valueToAngleDeg(knob, v);
+    const rad = angleDegToRadForCanvas(ang);
+
+    targetCtx.save();
+    targetCtx.translate(cx, cy);
+
+    const isSelected = (opts.highlightId && knob.id === opts.highlightId);
+    if(isSelected){
+      targetCtx.beginPath();
+      targetCtx.arc(0,0,r+6,0,Math.PI*2);
+      targetCtx.strokeStyle = "rgba(123,221,255,0.55)";
+      targetCtx.lineWidth = 2.5 * dpr;
+      targetCtx.stroke();
+    }
+
+    targetCtx.beginPath();
+    targetCtx.arc(0,0,r+2,0,Math.PI*2);
+    targetCtx.strokeStyle = "rgba(255,255,255,0.12)";
+    targetCtx.lineWidth = Math.max(2*dpr, r*0.07);
+    targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.arc(0,0,r,0,Math.PI*2);
+    targetCtx.fillStyle = "rgba(255,255,255,1)";
+    targetCtx.fill();
+    targetCtx.strokeStyle = "rgba(0,0,0,0.35)";
+    targetCtx.lineWidth = Math.max(1*dpr, r*0.05);
+    targetCtx.stroke();
+
+    const inner = r * 0.18;
+    const outer = r * 0.88;
+    targetCtx.beginPath();
+    targetCtx.moveTo(Math.cos(rad)*inner, Math.sin(rad)*inner);
+    targetCtx.lineTo(Math.cos(rad)*outer, Math.sin(rad)*outer);
+    targetCtx.strokeStyle = "rgba(0,0,0,1)";
+    targetCtx.lineWidth = Math.max(2*dpr, r*0.08);
+    targetCtx.lineCap = "round";
+    targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.arc(0,0,Math.max(2*dpr, r*0.08),0,Math.PI*2);
+    targetCtx.fillStyle = "rgba(128,128,128,1)";
+    targetCtx.fill();
+
+    targetCtx.restore();
+
+    // label text
+    targetCtx.save();
+    targetCtx.textAlign = "center";
+    const labelColor = parseHexColor(knob.labelColor) || "#ffffff";
+    targetCtx.fillStyle = labelColor;
+    const labelFontPx = knob.labelSize === "S" ? 13 : knob.labelSize === "M" ? 18 : 24;
+    targetCtx.font = `bold ${Math.round(labelFontPx*dpr)}px system-ui, -apple-system, Segoe UI, Roboto, 'Noto Sans JP', sans-serif`;
+    targetCtx.textBaseline = "top";
+    targetCtx.fillText(knob.label || "", cx, cy + r + 10*dpr);
+
+    if(opts.showCC){
+      targetCtx.fillStyle = "rgba(255,255,255,0.55)";
+      targetCtx.font = `${Math.round(11*dpr)}px system-ui, -apple-system, Segoe UI, Roboto, 'Noto Sans JP', sans-serif`;
+      targetCtx.fillText("CC " + Math.round(v), cx, cy + r + 58*dpr);
+    }
+    targetCtx.restore();
+
+    return { cx, cy, r };
+  }
+
+  function drawScene(progress01, targetCtx=ctx, targetCanvas=canvas, renderMode="ui", refCanvasForDpr=null, backgroundFill=null){
+    const w = targetCanvas.width;
+    const h = targetCanvas.height;
+    const rect = (refCanvasForDpr || targetCanvas).getBoundingClientRect();
+    const dpr = rect.width > 0 ? w / rect.width : 1;
+
+    if(backgroundFill){
+      targetCtx.fillStyle = backgroundFill;
+      targetCtx.fillRect(0,0,w,h);
+    } else {
+      targetCtx.clearRect(0,0,w,h);
+    }
+
+    if(renderMode==="ui" && state.showGrid){
+      drawGrid(targetCtx, w, h, dpr);
+    }
+
+    const easeT = easeInOutCubic(progress01);
+
+    const valueForKnob = (knob) => {
+      const s = clamp(Number(knob.start)||0, 0, 127);
+      const e = clamp(Number(knob.end)||0,   0, 127);
+      return lerp(s, e, easeT);
+    };
+
+    // draw knobs
+    let selectedGeom = null;
+    for(const k of state.knobs){
+      const geom = drawKnob(targetCtx, k, w, h, {
+        dpr,
+        highlightId: (renderMode==="ui" ? state.selectedId : null),
+        showCC: (renderMode==="ui" ? state.showCC : false),
+        valueForKnob,
+      });
+      if(renderMode==="ui" && state.selectedId && k.id === state.selectedId){
+        selectedGeom = geom;
+      }
+    }
+
+    // ★ HUD: Start/End編集中だけ
+    if(renderMode==="ui" && selectedGeom){
+      const sel = getSelectedKnob();
+      if(sel && (state.tool === TOOL.START || state.tool === TOOL.END)){
+        const v = state.tool === TOOL.START ? clamp(Number(sel.start)||0,0,127) : clamp(Number(sel.end)||0,0,127);
+        const label = state.tool === TOOL.START ? "Start" : "End";
+        drawValueHud(targetCtx, `${label}: ${v}`, selectedGeom.cx, selectedGeom.cy, selectedGeom.r, w, h, dpr);
+      }
+    }
+
+    if(renderMode==="ui"){
+      updateInlineEditorUI();
+    }
+  }
+
+  // ---------------------------
+  // Inline editor update (no rebuild)
+  // ---------------------------
+  let lastSelectedIdForUI = null;
+
+  function setTool(nextTool){
+    state.tool = nextTool;
+    if(nextTool === TOOL.START) state.previewProgress = 0;
+    if(nextTool === TOOL.END)   state.previewProgress = 1;
+    syncInlineEditorVisual();
+    requestDraw();
+  }
+
+  function syncLabelColorSwatches(knob){
+    const c = (knob?.labelColor || "#ffffff").toLowerCase();
+    ui.swatchWhite.classList.toggle("active", c === "#ffffff");
+    ui.swatchBlack.classList.toggle("active", c === "#000000");
+  }
+
+  function syncInlineEditorVisual(){
+    ui.moveBtn.classList.toggle("active", state.tool === TOOL.MOVE);
+    ui.startBtn.classList.toggle("active", state.tool === TOOL.START);
+    ui.endBtn.classList.toggle("active",  state.tool === TOOL.END);
+
+    ui.toolBadge.textContent =
+      state.tool === TOOL.MOVE  ? "ドラッグで移動" :
+      state.tool === TOOL.START ? "ドラッグでStart変更" :
+      "ドラッグでEnd変更";
+  }
+
+  function updateInlineEditorUI(){
+    const sel = getSelectedKnob();
+    if(!sel){
+      inlineEditor.style.display = "none";
+      lastSelectedIdForUI = null;
+      return;
+    }
+
+    inlineEditor.style.display = "block";
+
+    // wire events once
+    if(!ui._wired){
+      ui._wired = true;
+
+      ui.delBtn.onclick = () => { if(uiLocked) return; deleteSelectedKnob(); };
+      ui.dupBtn.onclick = () => { if(uiLocked) return; duplicateSelectedKnob(); };
+      ui.closeBtn.onclick = () => { inlineEditor.style.display = "none"; state.selectedId = null; requestDraw(); };
+      ui.moveBtn.onclick = () => { if(uiLocked) return; setTool(TOOL.MOVE); };
+      ui.startBtn.onclick = () => { if(uiLocked) return; setTool(TOOL.START); };
+      ui.endBtn.onclick  = () => { if(uiLocked) return; setTool(TOOL.END); };
+
+      ui.sizeSelect.onchange = () => { if(uiLocked) return; const k=getSelectedKnob(); if(!k) return; saveUndo(); k.size=ui.sizeSelect.value; requestDraw(); };
+      ui.labelSizeSelect.onchange = () => { if(uiLocked) return; const k=getSelectedKnob(); if(!k) return; saveUndo(); k.labelSize=ui.labelSizeSelect.value; requestDraw(); };
+
+      ui.labelInput.addEventListener("input", (e)=>{
+        if(uiLocked) return;
+        const k=getSelectedKnob(); if(!k) return;
+        saveUndo();
+        k.label = e.target.value;
+        requestDraw();
+      });
+      ui.swatchWhite.onclick = ()=>{
+        if(uiLocked) return;
+        const k=getSelectedKnob(); if(!k) return;
+        saveUndo();
+        k.labelColor = "#ffffff";
+        ui.labelColorInput.value = "#ffffff";
+        syncLabelColorSwatches(k);
+        requestDraw();
+      };
+      ui.swatchBlack.onclick = ()=>{
+        if(uiLocked) return;
+        const k=getSelectedKnob(); if(!k) return;
+        saveUndo();
+        k.labelColor = "#000000";
+        ui.labelColorInput.value = "#000000";
+        syncLabelColorSwatches(k);
+        requestDraw();
+      };
+      ui.labelColorInput.addEventListener("input", (e)=>{
+        if(uiLocked) return;
+        const k=getSelectedKnob(); if(!k) return;
+        const parsed = parseHexColor(e.target.value);
+        if(parsed){
+          saveUndo();
+          k.labelColor = parsed;
+          e.target.value = parsed;
+        }
+        syncLabelColorSwatches(k);
+        requestDraw();
+      });
+      ui.centerBtn.onclick = () => {
+        if(uiLocked) return;
+        const k=getSelectedKnob(); if(!k) return;
+        saveUndo();
+        k.centerDetent = !k.centerDetent;
+        k.start = 64;
+        k.end = 64;
+        state.previewProgress = 0;
+        requestDraw();
+      };
+    }
+
+    ui.title.textContent = sel.label ? `選択：${sel.label}` : "選択ノブ";
+
+    ui.sizeSelect.value = sel.size || "L";
+    ui.labelSizeSelect.value = sel.labelSize || "L";
+    ui.centerBtn.classList.toggle("active", !!sel.centerDetent);
+    syncLabelColorSwatches(sel);
+
+    syncInlineEditorVisual();
+
+    // 値を同期
+    if(lastSelectedIdForUI !== sel.id){
+      lastSelectedIdForUI = sel.id;
+      ui.labelInput.value = sel.label || "";
+      ui.labelColorInput.value = parseHexColor(sel.labelColor) || "#ffffff";
+    } else {
+      if(document.activeElement !== ui.labelInput) ui.labelInput.value = sel.label || "";
+      if(document.activeElement !== ui.labelColorInput) ui.labelColorInput.value = parseHexColor(sel.labelColor) || "#ffffff";
+    }
+  }
+
+  // ---------------------------
+  // Hit test & pointer interactions
+  // ---------------------------
+  function hitTestKnob(pxX, pxY){
+    const { w, h } = resizeCanvasToCssPixels();
+    for(let i=state.knobs.length-1; i>=0; i--){
+      const k = state.knobs[i];
+      const cx = k.nx * w;
+      const cy = k.ny * h;
+      const r  = knobRadiusPx(k, w, h);
+      const dx = pxX - cx;
+      const dy = pxY - cy;
+      if(dx*dx + dy*dy <= r*r) return { knob:k, cx, cy, r, w, h };
+    }
+    return null;
+  }
+
+  canvas.addEventListener("pointerdown", (e)=>{
+    if(uiLocked) return;
+
+    const p = clientToCanvasPx(e.clientX, e.clientY);
+    const hit = hitTestKnob(p.x, p.y);
+
+    if(!hit){
+      state.selectedId = null;
+      inlineEditor.style.display = "none";
+      requestDraw();
+      return;
+    }
+
+    // select
+    state.selectedId = hit.knob.id;
+
+    pointer.active = true;
+    pointer.pointerId = e.pointerId;
+    pointer.phase = "pending";
+    pointer.knobId = hit.knob.id;
+    pointer.downX = p.x;
+    pointer.downY = p.y;
+    pointer.toolAtDown = state.tool;
+    pointer.thresholdPx = 3 * p.dpr;
+    pointer.altAtDown = !!e.altKey;
+
+    pointer.dragOffsetX = (hit.cx - p.x);
+    pointer.dragOffsetY = (hit.cy - p.y);
+
+    // ★ Detent ON + Start/End中：クリックした瞬間にセンターへ（指示線即移動）
+    if(hit.knob.centerDetent && (state.tool === TOOL.START || state.tool === TOOL.END)){
+      if(state.tool === TOOL.START){
+        hit.knob.start = 64;
+        state.previewProgress = 0;
+      } else {
+        hit.knob.end = 64;
+        state.previewProgress = 1;
+      }
+    }
+
+    canvas.setPointerCapture(e.pointerId);
+    requestDraw();
+  });
+
+  canvas.addEventListener("pointermove", (e)=>{
+    if(uiLocked){
+      canvas.style.cursor = "default";
+      return;
+    }
+
+    if(!pointer.active){
+      const p = clientToCanvasPx(e.clientX, e.clientY);
+      const hit = hitTestKnob(p.x, p.y);
+      canvas.style.cursor = hit ? "pointer" : "default";
+      return;
+    }
+    if(pointer.pointerId !== e.pointerId) return;
+
+    const sel = getSelectedKnob();
+    if(!sel) return;
+
+    const p = clientToCanvasPx(e.clientX, e.clientY);
+    const { w, h } = resizeCanvasToCssPixels();
+
+    const dx = p.x - pointer.downX;
+    const dy = p.y - pointer.downY;
+    const dist2 = dx*dx + dy*dy;
+
+    if(pointer.phase === "pending"){
+      if(dist2 < pointer.thresholdPx * pointer.thresholdPx){
+        return;
+      }
+      pointer.phase = "dragging";
+      canvas.style.cursor = "grabbing";
+      if(!pointer.altAtDown) saveUndo();
+
+      // Alt+ドラッグ：複製してから移動
+      if(pointer.altAtDown && pointer.toolAtDown === TOOL.MOVE){
+        duplicateSelectedKnob(0, 0);
+        const newSel = getSelectedKnob();
+        if(newSel){
+          pointer.knobId = newSel.id;
+          const newCx = newSel.nx * w;
+          const newCy = newSel.ny * h;
+          pointer.dragOffsetX = newCx - p.x;
+          pointer.dragOffsetY = newCy - p.y;
+        }
+        pointer.altAtDown = false;
+      }
+    }
+
+    if(pointer.toolAtDown === TOOL.MOVE){
+      const r = knobRadiusPx(sel, w, h);
+      let newCx = p.x + pointer.dragOffsetX;
+      let newCy = p.y + pointer.dragOffsetY;
+
+      newCx = snapToGrid(newCx, p.dpr);
+      newCy = snapToGrid(newCy, p.dpr);
+
+      const clamped = clampKnobCenter(newCx, newCy, r, w, h, p.dpr);
+      sel.nx = clamped.x / w;
+      sel.ny = clamped.y / h;
+      requestDraw();
+      return;
+    }
+
+    // start/end value drag
+    const cx = sel.nx * w;
+    const cy = sel.ny * h;
+
+    const deg = pointerAngleDegFromUpClamped(cx, cy, p.x, p.y);
+    let cc = degFromUpToCC(deg);
+
+    // detent吸着：真上付近は 64
+    if(sel.centerDetent){
+      const SNAP_DEG = 4;
+      if(Math.abs(deg) <= SNAP_DEG) cc = 64;
+    }
+
+    if(pointer.toolAtDown === TOOL.START){
+      sel.start = cc;
+      state.previewProgress = 0;
+    } else if(pointer.toolAtDown === TOOL.END){
+      sel.end = cc;
+      state.previewProgress = 1;
+    }
+    requestDraw();
+  });
+
+  function endPointer(e){
+    pointer.active = false;
+    pointer.pointerId = null;
+    pointer.phase = null;
+    pointer.knobId = null;
+
+    if(e){
+      const p = clientToCanvasPx(e.clientX, e.clientY);
+      const hit = hitTestKnob(p.x, p.y);
+      canvas.style.cursor = hit ? "pointer" : "default";
+    } else {
+      canvas.style.cursor = "default";
+    }
+  }
+  canvas.addEventListener("pointerup", (e)=>{ if(pointer.pointerId === e.pointerId) endPointer(e); });
+  canvas.addEventListener("pointercancel", (e)=>{ if(pointer.pointerId === e.pointerId) endPointer(e); });
+
+  stage.addEventListener("touchstart", (e)=>{ e.preventDefault(); }, { passive: false });
+  stage.addEventListener("touchmove", (e)=>{ if(pointer.active) e.preventDefault(); }, { passive: false });
+
+  // ---------------------------
+  // Animation
+  // ---------------------------
+  function play(){
+    if(playing) return;
+
+    snapshot = {
+      durationMs: clamp(Number(state.durationSec)||3, 0.1, 999) * 1000,
+      gifStartMs: clamp(Number(state.gifStartSec ?? 2), 0, 999) * 1000,
+      gifEndMs:   clamp(Number(state.gifEndSec   ?? 2), 0, 999) * 1000,
+      knobs: state.knobs.map(k=>({
+        id:k.id,
+        label:k.label||"",
+        labelColor: parseHexColor(k.labelColor) || "#ffffff",
+        labelBold: !!k.labelBold,
+        labelSize: k.labelSize||"L",
+        start: clamp(Number(k.start)||0,0,127),
+        end: clamp(Number(k.end)||0,0,127),
+        size:k.size||"L",
+        nx:k.nx, ny:k.ny,
+        centerDetent: !!k.centerDetent
+      }))
+    };
+
+    playing = true;
+    startTime = performance.now();
+    currentPlayProgress = 0;
+    loop();
+  }
+
+  function stop(){
+    if(playing){
+      state.previewProgress = clamp(currentPlayProgress, 0, 1);
+    }
+    playing = false;
+    snapshot = null;
+    requestDraw();
+  }
+
+  function reset(){
+    stop();
+    state.previewProgress = 0;
+    requestDraw();
+  }
+
+  function loop(){
+    if(!playing || !snapshot) return;
+
+    resizeCanvasToCssPixels();
+
+    const elapsed = performance.now() - startTime;
+    const { durationMs, gifStartMs, gifEndMs } = snapshot;
+    const totalMs = gifStartMs + durationMs + gifEndMs;
+
+    let p;
+    if(elapsed < gifStartMs){
+      p = 0;
+    } else if(elapsed < gifStartMs + durationMs){
+      p = (elapsed - gifStartMs) / durationMs;
+    } else {
+      p = 1;
+    }
+    p = clamp(p, 0, 1);
+    currentPlayProgress = p;
+
+    const saved = state.knobs;
+    state.knobs = state.knobs.map(k=>{
+      const s = snapshot.knobs.find(x=>x.id===k.id);
+      return s ? { ...k, ...s } : k;
+    });
+
+    drawScene(p, ctx, canvas, "ui");
+
+    state.knobs = saved;
+
+    if(elapsed >= totalMs){
+      playing = false;
+      snapshot = null;
+      state.previewProgress = 1;
+      requestDraw();
+      return;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------------------------
+  // Export: 透過PNG 1枚（プレビュー状態）
+  // ---------------------------
+  function exportPngSingle(){
+    const { w, h } = resizeCanvasToCssPixels();
+    const off = document.createElement("canvas");
+    off.width = w;
+    off.height = h;
+    const offCtx = off.getContext("2d", { alpha:true });
+
+    const savedShowCC = state.showCC;
+    const savedShowGrid = state.showGrid;
+    const savedSelected = state.selectedId;
+
+    state.showCC = state.showCC;
+    state.showGrid = false;
+    state.selectedId = null;
+
+    drawScene(state.previewProgress, offCtx, off, "export", canvas, null);
+
+    state.showCC = savedShowCC;
+    state.showGrid = savedShowGrid;
+    state.selectedId = savedSelected;
+
+    off.toBlob((blob)=>{
+      const stamp = new Date().toISOString().replace(/[:.]/g,"-");
+      downloadBlob(blob, `knob_${stamp}.png`);
+    }, "image/png");
+  }
+
+  // ---------------------------
+  // Export: Animation GIF
+  // ---------------------------
+  const GIF_CHROMA_KEY = "#00FF00";
+
+  async function exportGif(){
+    if(typeof GIF === "undefined"){
+      alert("gif.jsが読み込めていません（オフラインの場合など）。CDN接続を確認してください。");
+      return;
+    }
+
+    setUiDisabled(true);
+    setProgress(0, "GIF Worker読み込み中...");
+
+    let workerScriptUrl = null;
+    try{
+      const workerRes = await fetch("https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js");
+      if(!workerRes.ok) throw new Error("Worker取得失敗");
+      const workerBlob = await workerRes.blob();
+      workerScriptUrl = URL.createObjectURL(workerBlob);
+    }catch(e){
+      console.error(e);
+      alert("GIF Workerの読み込みに失敗しました。CDN接続を確認してください。");
+      setUiDisabled(false);
+      setProgress(0,"");
+      return;
+    }
+
+    const durationSec = clamp(Number(state.durationSec)||3, 0.1, 999);
+    const fps = clamp(Number(state.fps)||30, 1, 240);
+    const frames = Math.max(2, Math.round(durationSec * fps) + 1);
+    const frameDelayMs = Math.round(1000 / fps);
+    const gifStartDelayMs = Math.round(clamp(Number(state.gifStartSec ?? 2), 0, 999) * 1000);
+    const gifEndDelayMs   = Math.round(clamp(Number(state.gifEndSec   ?? 2), 0, 999) * 1000);
+
+    const { w, h } = resizeCanvasToCssPixels();
+    const off = document.createElement("canvas");
+    off.width = w;
+    off.height = h;
+    const offCtx = off.getContext("2d", { alpha:true });
+
+    const exportSnapshot = {
+      showCC: state.showCC,
+      knobs: state.knobs.map(k=>({
+        id:k.id, label:k.label||"", labelColor: parseHexColor(k.labelColor) || "#ffffff",
+        labelBold: !!k.labelBold, labelSize: k.labelSize||"L",
+        start: clamp(Number(k.start)||0,0,127),
+        end: clamp(Number(k.end)||0,0,127),
+        size:k.size||"L", nx:k.nx, ny:k.ny,
+        centerDetent: !!k.centerDetent
+      }))
+    };
+
+    setProgress(0, `GIFフレーム生成中... (0/${frames})`);
+
+    const gif = new GIF({
+      workers: 2,
+      quality: 10,
+      width: w,
+      height: h,
+      workerScript: workerScriptUrl,
+      background: GIF_CHROMA_KEY
+    });
+
+    const savedKnobs = state.knobs;
+    const savedShowCC = state.showCC;
+    const savedShowGrid = state.showGrid;
+    const savedSelected = state.selectedId;
+
+    state.showCC = exportSnapshot.showCC;
+    state.showGrid = false;
+    state.selectedId = null;
+
+    try{
+      for(let i=0;i<frames;i++){
+        const p = i/(frames-1);
+        state.knobs = savedKnobs.map(k=>{
+          const s = exportSnapshot.knobs.find(x=>x.id===k.id);
+          return s ? { ...k, ...s } : k;
+        });
+        drawScene(p, offCtx, off, "export", canvas, GIF_CHROMA_KEY);
+        const delay = i === 0 ? gifStartDelayMs : i === frames - 1 ? gifEndDelayMs : frameDelayMs;
+        gif.addFrame(off, { delay, copy: true });
+        setProgress((i+1)/frames, `GIFフレーム生成中... (${i+1}/${frames})`);
+        await new Promise(r=>setTimeout(r,0));
+      }
+
+      state.knobs = savedKnobs;
+      state.showCC = savedShowCC;
+      state.showGrid = savedShowGrid;
+      state.selectedId = savedSelected;
+
+      await new Promise((resolve, reject)=>{
+        gif.on("finished", (blob)=>{
+          URL.revokeObjectURL(workerScriptUrl);
+          const stamp = new Date().toISOString().replace(/[:.]/g,"-");
+          downloadBlob(blob, `knob_animation_${stamp}.gif`);
+          setProgress(1, "完了（GIFをダウンロードしました）");
+          resolve();
+        });
+        gif.on("progress", (p)=>{
+          setProgress(p, `GIFエンコード中... (${Math.round(p*100)}%)`);
+        });
+        gif.render();
+      });
+    }catch(e){
+      console.error(e);
+      if(workerScriptUrl) try{ URL.revokeObjectURL(workerScriptUrl); }catch(_){}
+      alert("GIF書き出し中にエラーが発生しました。コンソールを確認してください。");
+      setProgress(0,"エラー");
+    }finally{
+      setUiDisabled(false);
+    }
+  }
+
+  function setUiDisabled(disabled){
+    uiLocked = !!disabled;
+
+    [
+      playBtn, stopBtn, resetBtn,
+      durationInput,
+      addKnobBtn,
+      fpsInput, showGridCheckbox, gridSizeInput,
+      exportPngBtn, exportGifBtn, downloadJsonBtn, loadJsonInput
+    ].forEach(el=>el.disabled = disabled);
+
+    inlineEditor.style.pointerEvents = disabled ? "none" : "auto";
+    inlineEditor.style.opacity = disabled ? "0.55" : "1";
+  }
+
+  // ---------------------------
+  // Save/Load JSON
+  // ---------------------------
+  function downloadJson(){
+    const data = {
+      version: 7,
+      tool: state.tool,
+      previewProgress: state.previewProgress,
+      durationSec: state.durationSec,
+      fps: state.fps,
+      gifStartSec: state.gifStartSec,
+      gifEndSec: state.gifEndSec,
+      showCC: state.showCC,
+      showGrid: state.showGrid,
+      gridSize: state.gridSize,
+      knobs: state.knobs,
+    };
+    const blob = new Blob([JSON.stringify(data,null,2)], { type:"application/json" });
+    const stamp = new Date().toISOString().replace(/[:.]/g,"-");
+    downloadBlob(blob, `knob_settings_${stamp}.json`);
+  }
+
+  async function loadJsonFile(file){
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(!data || !Array.isArray(data.knobs)) throw new Error("Invalid JSON");
+
+    saveUndo();
+    state.durationSec = Number(data.durationSec ?? 3);
+    state.fps = Number(data.fps ?? 30);
+    state.gifStartSec = clamp(Number(data.gifStartSec ?? 2), 0, 999);
+    state.gifEndSec = clamp(Number(data.gifEndSec ?? 2), 0, 999);
+    state.showCC = !!data.showCC;
+    state.showGrid = !!data.showGrid;
+    state.gridSize = Number(data.gridSize ?? 40);
+    state.previewProgress = clamp(Number(data.previewProgress ?? 0), 0, 1);
+    state.tool = (data.tool===TOOL.START||data.tool===TOOL.END||data.tool===TOOL.MOVE) ? data.tool : TOOL.MOVE;
+
+    state.knobs = data.knobs.map(k=>({
+      id: k.id || uid(),
+      label: String(k.label ?? ""),
+      labelColor: parseHexColor(k.labelColor) || "#ffffff",
+      labelBold: !!k.labelBold,
+      labelSize: (k.labelSize==="S"||k.labelSize==="M"||k.labelSize==="L") ? k.labelSize : "L",
+      start: clamp(Number(k.start ?? 0), 0, 127),
+      end: clamp(Number(k.end ?? 127), 0, 127),
+      size: (k.size==="S"||k.size==="M"||k.size==="L") ? k.size : "L",
+      nx: clamp(Number(k.nx ?? 0.5), 0.02, 0.98),
+      ny: clamp(Number(k.ny ?? 0.5), 0.02, 0.98),
+      centerDetent: !!k.centerDetent
+    }));
+
+    state.selectedId = state.knobs[0]?.id ?? null;
+
+    durationInput.value = state.durationSec;
+    gifStartSecInput.value = state.gifStartSec;
+    gifEndSecInput.value = state.gifEndSec;
+    fpsInput.value = state.fps;
+    showGridCheckbox.checked = state.showGrid;
+    gridSizeInput.value = state.gridSize;
+
+    requestDraw();
+  }
+
+  // ---------------------------
+  // UI events
+  // ---------------------------
+  playBtn.onclick = ()=>play();
+  stopBtn.onclick = ()=>stop();
+  resetBtn.onclick = ()=>reset();
+
+  addKnobBtn.onclick = ()=>addKnob();
+
+  durationInput.oninput = (e)=>{ state.durationSec = clamp(Number(e.target.value||3),0.1,999); };
+  gifStartSecInput.oninput = (e)=>{ state.gifStartSec = clamp(Number(e.target.value??2),0,999); };
+  gifEndSecInput.oninput = (e)=>{ state.gifEndSec = clamp(Number(e.target.value??2),0,999); };
+  fpsInput.oninput = (e)=>{ state.fps = clamp(Number(e.target.value||24),1,240); };
+  showGridCheckbox.onchange = (e)=>{ state.showGrid = !!e.target.checked; requestDraw(); };
+  gridSizeInput.oninput = (e)=>{ state.gridSize = clamp(Number(e.target.value||40),10,200); requestDraw(); };
+
+  exportPngBtn.onclick = ()=>exportPngSingle();
+  exportGifBtn.onclick = ()=>exportGif();
+  downloadJsonBtn.onclick = ()=>downloadJson();
+  loadJsonInput.onchange = async (e)=>{
+    const file = e.target.files?.[0];
+    if(!file) return;
+    try{ await loadJsonFile(file); }
+    catch(err){ alert("JSON読み込みに失敗しました: " + err.message); }
+    finally{ e.target.value = ""; }
+  };
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e)=>{
+    if(uiLocked) return;
+
+    const tag = document.activeElement?.tagName?.toLowerCase();
+    const isTyping = (tag === "input" || tag === "textarea");
+    const mod = e.ctrlKey || e.metaKey;
+
+    if(mod && e.key === "z"){
+      if(e.shiftKey) redo();
+      else undo();
+      e.preventDefault();
+      return;
+    }
+    if(mod && e.key === "y"){
+      redo();
+      e.preventDefault();
+      return;
+    }
+
+    if(isTyping) return;
+
+    if(e.key === " "){
+      if(playing) stop(); else play();
+      e.preventDefault();
+    }
+    if(e.key === "r" || e.key === "R") reset();
+    if(e.key === "Delete" || e.key === "Backspace") deleteSelectedKnob();
+    if(e.key === "a" || e.key === "A") addKnob();
+  });
+
+  // ---------------------------
+  // Render loop (non-playing redraw)
+  // ---------------------------
+  let drawRequested = false;
+  function requestDraw(){
+    if(drawRequested) return;
+    drawRequested = true;
+    requestAnimationFrame(()=>{
+      drawRequested = false;
+      resizeCanvasToCssPixels();
+      if(!playing) drawScene(state.previewProgress, ctx, canvas, "ui");
+    });
+  }
+  window.addEventListener("resize", ()=>requestDraw());
+
+  // ---------------------------
+  // Init
+  // ---------------------------
+  durationInput.value = state.durationSec;
+  gifStartSecInput.value = state.gifStartSec;
+  gifEndSecInput.value = state.gifEndSec;
+  fpsInput.value = state.fps;
+  showGridCheckbox.checked = state.showGrid;
+  gridSizeInput.value = state.gridSize;
+
+  state.selectedId = state.knobs[0]?.id ?? null;
+  setProgress(0,"");
+  requestDraw();
+})();
+</script>
+</body>
+</html>
