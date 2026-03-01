@@ -95,7 +95,7 @@
       padding:4px 8px;
       outline:none;
     }
-    input[type="number"]{ width:50px; }
+    input[type="number"]{ width:80px; }
     input[type="text"]{ width:220px; }
     .small{ width:96px; }
     label{
@@ -226,10 +226,10 @@
       <label>アニメ秒数
         <input id="durationSec" class="small" type="number" min="0.1" step="0.1" value="3.0">
       </label>
-      <label title="アニメGIF書き出し時、1フレーム目を静止させる秒数">スタートフレーム秒数
+      <label title="アニメGIF書き出し時、1フレーム目を静止させる秒数">スタート秒数
         <input id="gifStartSec" class="small" type="number" min="0" step="0.1" value="1.0">
       </label>
-      <label title="アニメGIF書き出し時、最終フレームを静止させる秒数">エンドフレーム秒数
+      <label title="アニメGIF書き出し時、最終フレームを静止させる秒数">エンド秒数
         <input id="gifEndSec" class="small" type="number" min="0" step="0.1" value="1.0">
       </label>
     </div>
@@ -263,9 +263,7 @@
     </div>
 
     <div class="hint" style="margin-top:8px;">
-      <b>操作</b>：タップで選択。ドラッグで移動/Start/End変更。長押しで複製（要Alt）<br>
-      <b>重要</b>：クリックは「選択のみ」。値/位置はドラッグ開始（少し動かした後）で変わります。<br>
-      インラインUIのツール（移動/Start/End）で「ドラッグの意味」を切り替えます。
+      <b>重要</b>：クリックは「選択のみ」。<br>値/位置はドラッグ開始（少し動かした後）で変わります。
     </div>
   </div>
 </div>
